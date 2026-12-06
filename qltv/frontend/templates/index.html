@@ -319,11 +319,445 @@
            3b. CHỨC NĂNG ĐANG PHÁT TRIỂN  (books, borrows, resources, statistics)
                Khi làm xong chức năng nào thì thay bằng section thật.
            ============================================================= -->
-      		   <section th:if="${view == 'borrows' or view == 'resources' or view == 'statistics'}">
-        <h3 class="mb-1" th:text="${title}"></h3>
-        <div class="text-secondary small mb-4">Chức năng này đang được phát triển</div>
-        <div class="panel p-5 text-center text-secondary">Sắp ra mắt</div>
+      		    <section th:if="${view == 'borrows'}">
+        <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+          <div>
+            <h3 class="mb-1" th:text="${title != null ? title : 'Quản lý phiếu mượn'}">Quản lý phiếu mượn</h3>
+            <div class="text-secondary small">Theo dõi mượn trả sách, gia hạn và kiểm tra trạng thái phiếu mượn</div>
+          </div>
+          <button type="button" class="btn btn-primary" onclick="openBorrowModal()">+ Tạo phiếu mượn</button>
+        </div>
+
+        <div class="row g-3 mb-3">
+          <div class="col-md-3">
+            <div class="panel p-3">
+              <div class="text-secondary small">Tổng phiếu mượn</div>
+              <div class="fs-4 fw-bold" id="borrowTotalCount">3</div>
+            </div>
+          </div>
+          <div class="col-md-3">
+            <div class="panel p-3">
+              <div class="text-secondary small">Đang mượn</div>
+              <div class="fs-4 fw-bold text-info" id="borrowActiveCount">1</div>
+            </div>
+          </div>
+          <div class="col-md-3">
+            <div class="panel p-3">
+              <div class="text-secondary small">Quá hạn</div>
+              <div class="fs-4 fw-bold text-warning" id="borrowOverdueCount">1</div>
+            </div>
+          </div>
+          <div class="col-md-3">
+            <div class="panel p-3">
+              <div class="text-secondary small">Đã trả</div>
+              <div class="fs-4 fw-bold text-success" id="borrowReturnedCount">1</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel p-3 mb-3">
+          <div class="row g-2">
+            <div class="col-md-6">
+              <input type="text" id="borrowSearchInput" class="form-control" placeholder="Tìm theo mã phiếu, tên độc giả hoặc tên sách..." oninput="renderBorrowTable()">
+            </div>
+            <div class="col-md-3">
+              <select id="borrowStatusFilter" class="form-select" onchange="renderBorrowTable()">
+                <option value="ALL">Tất cả trạng thái</option>
+                <option value="Đang mượn">Đang mượn</option>
+                <option value="Quá hạn">Quá hạn</option>
+                <option value="Đã trả">Đã trả</option>
+              </select>
+            </div>
+            <div class="col-md-3">
+              <button type="button" class="btn btn-outline-secondary w-100" onclick="resetBorrowFilter()">Đặt lại bộ lọc</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="borrowAlertBox" class="alert alert-success d-none mb-3" role="alert"></div>
+
+        <div class="panel p-3">
+          <div class="table-responsive">
+            <table class="table table-dark table-hover align-middle mb-0">
+              <thead>
+              <tr>
+                <th>Mã phiếu</th>
+                <th>Độc giả</th>
+                <th>Sách mượn</th>
+                <th>Ngày mượn</th>
+                <th>Hạn trả</th>
+                <th>Trạng thái</th>
+                <th class="text-end">Thao tác</th>
+              </tr>
+              </thead>
+              <tbody id="borrowTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="modal fade" id="borrowCreateModal" tabindex="-1" aria-hidden="true">
+          <div class="modal-dialog">
+            <div class="modal-content bg-dark text-light border-secondary">
+              <div class="modal-header border-secondary">
+                <h5 class="modal-title">Tạo phiếu mượn mới</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Đóng"></button>
+              </div>
+              <form id="borrowCreateForm" onsubmit="submitNewBorrow(event)">
+                  <div class="modal-body">
+                    <div class="mb-3">
+                      <label class="form-label">Chọn độc giả</label>
+                      <select id="borrowReaderSelect" class="form-select" required>
+                        <option value="dg004 - Phạm Quốc Huy">dg004 - Phạm Quốc Huy (Hợp lệ, không nợ phạt)</option>
+                        <option value="dg001 - Lê Hoàng Phương">dg001 - Nguyễn Văn An (Hợp lệ)</option>
+                        <option value="dg002 - Trần Văn An">dg002 - Trần Thị Bình</option>
+                        <option value="dg003 -  Nguyễn Thị Mai">dg003 - Lê Minh Châu</option>
+                      </select>
+                    </div>
+                    <div class="mb-3">
+                      <label class="form-label">Chọn sách</label>
+                      <select id="borrowBookSelect" class="form-select" onchange="updateBookCopyHint()" required></select>
+                      <div class="form-text text-info" id="borrowBookCopyHint"></div>
+                    </div>
+                    <div class="row g-2">
+                      <div class="col-6">
+                        <label class="form-label">Ngày mượn</label>
+                        <input type="date" id="borrowDateInput" class="form-control" required>
+                      </div>
+                      <div class="col-6">
+                        <label class="form-label">Hạn trả</label>
+                        <input type="date" id="borrowDueInput" class="form-control" required>
+                      </div>
+                    </div>
+                    <div id="borrowFormError" class="text-danger small mt-2 d-none"></div>
+                  </div>
+                  <div class="modal-footer border-secondary">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button>
+                    <button type="submit" class="btn btn-primary">Lưu phiếu mượn</button>
+                  </div>
+                </form>
+
+              </form>
+            </div>
+          </div>
+        </div>
+
+    <script>
+      (function () {
+        const STORAGE_KEY = 'qltv_borrows_demo_v2';
+        const BOOK_KEY = 'qltv_borrow_books_v2';
+
+        const defaultBooks = [
+          { title: 'Lập trình Java nâng cao', availableCopies: 3 },
+          { title: 'Tôi thấy hoa vàng trên cỏ xanh', availableCopies: 0 },
+          { title: 'Chí Phèo', availableCopies: 2 },
+          { title: 'Đắc nhân tâm', availableCopies: 5 },
+          { title: 'Nhà giả kim', availableCopies: 5 },
+          { title: 'Lập trình Java căn bản', availableCopies: 0 },
+        ];
+
+        const MAX_RENEWALS = 2;
+
+        const defaultBorrows = [
+          { code: 'PM001', reader: 'dg001 - Lê Hoàng Phương', book: 'Nhà giả kim', borrowDate: '2026-11-18', dueDate: '2026-12-05', status: 'Đang mượn' , renewCount: 0 },
+          { code: 'PM002', reader: 'dg002 - Trần Văn An', book: 'Đắc nhân tâm', borrowDate: '2026-11-01', dueDate: '2026-11-15', status: 'Quá hạn' , renewCount: 0 },
+          { code: 'PM003', reader: 'dg003 - Nguyễn Thị Mai', book: 'Chí Phèo', borrowDate: '2026-11-05', dueDate: '2026-11-20', status: 'Đã trả', renewCount: 2 }
+        ];
+
+        function loadData(key, fallback) {
+          try {
+            const raw = localStorage.getItem(key);
+            if (!raw) return fallback.map(x => ({ ...x }));
+            const parsed = JSON.parse(raw);
+            return Array.isArray(parsed) && parsed.length ? parsed : fallback.map(x => ({ ...x }));
+          } catch (e) {
+            return fallback.map(x => ({ ...x }));
+          }
+        }
+
+        function saveData(key, items) {
+          try {
+            localStorage.setItem(key, JSON.stringify(items));
+          } catch (e) {}
+        }
+
+        let books = loadData(BOOK_KEY, defaultBooks);
+        let borrows = loadData(STORAGE_KEY, defaultBorrows);
+
+        function showBorrowMessage(msg, type = 'success') {
+          const box = document.getElementById('borrowAlertBox');
+          if (!box) return;
+          box.className = `alert alert-${type} mb-3`;
+          box.textContent = msg;
+          box.classList.remove('d-none');
+        }
+
+        function badgeClass(status) {
+          if (status === 'Đã trả') return 'bg-success';
+          if (status === 'Quá hạn') return 'bg-warning text-dark';
+          return 'bg-info text-dark';
+        }
+
+        window.renderBookOptions = function () {
+          const sel = document.getElementById('borrowBookSelect');
+          if (!sel) return;
+          const currentVal = sel.value;
+          sel.innerHTML = books.map(b => {
+            const label = b.availableCopies <= 0
+                    ? `${b.title} (Hết bản sao - Khả dụng: 0)`
+                    : `${b.title} (Khả dụng: ${b.availableCopies})`;
+            return `<option value="${b.title}">${label}</option>`;
+          }).join('');
+          if (currentVal && books.some(b => b.title === currentVal)) {
+            sel.value = currentVal;
+          }
+          updateBookCopyHint();
+        };
+
+        window.updateBookCopyHint = function () {
+          const sel = document.getElementById('borrowBookSelect');
+          const hint = document.getElementById('borrowBookCopyHint');
+          if (!sel || !hint) return;
+          const found = books.find(b => b.title === sel.value);
+          if (!found) {
+            hint.textContent = '';
+            return;
+          }
+          if (found.availableCopies <= 0) {
+            hint.className = 'form-text text-danger fw-semibold';
+            hint.textContent = `Cảnh báo: "${found.title}" đã hết bản sao khả dụng (0 bản). Bấm Lưu phiếu mượn để kiểm tra báo lỗi.`;
+          } else {
+            hint.className = 'form-text text-info';
+            hint.textContent = `Số bản sao khả dụng hiện tại của "${found.title}": ${found.availableCopies}`;
+          }
+        };
+
+
+
+        window.renderBorrowTable = function () {
+          const tbody = document.getElementById('borrowTableBody');
+          if (!tbody) return;
+
+          const keyword = (document.getElementById('borrowSearchInput')?.value || '').trim().toLowerCase();
+          const statusFilter = document.getElementById('borrowStatusFilter')?.value || 'ALL';
+
+          document.getElementById('borrowTotalCount').textContent = borrows.length;
+          document.getElementById('borrowActiveCount').textContent = borrows.filter(b => b.status === 'Đang mượn').length;
+          document.getElementById('borrowOverdueCount').textContent = borrows.filter(b => b.status === 'Quá hạn').length;
+          document.getElementById('borrowReturnedCount').textContent = borrows.filter(b => b.status === 'Đã trả').length;
+
+          const filtered = borrows.filter(b => {
+            const matchStatus = statusFilter === 'ALL' || b.status === statusFilter;
+            const matchKeyword = !keyword ||
+                    b.code.toLowerCase().includes(keyword) ||
+                    b.reader.toLowerCase().includes(keyword) ||
+                    b.book.toLowerCase().includes(keyword);
+            return matchStatus && matchKeyword;
+          });
+
+          if (filtered.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="7" class="text-center text-secondary py-4">Không tìm thấy phiếu mượn phù hợp.</td></tr>';
+            return;
+          }
+
+          tbody.innerHTML = filtered.map(b => {
+            const canAct = b.status !== 'Đã trả';
+            return `
+                      <tr>
+                        <td class="fw-semibold">${b.code}</td>
+                        <td>${b.reader}</td>
+                        <td>${b.book}</td>
+                        <td>${b.borrowDate}</td>
+                        <td>${b.dueDate}</td>
+                        <td><span class="badge ${badgeClass(b.status)}">${b.status}</span></td>
+                        <td class="text-end">
+                          <div class="btn-group btn-group-sm">
+                            ${canAct ? `<button type="button" class="btn btn-outline-info" onclick="extendBorrow('${b.code}')">Gia hạn</button>` : ''}
+                            ${canAct ? `<button type="button" class="btn btn-outline-success" onclick="returnBorrow('${b.code}')">Trả sách</button>` : ''}
+                            <button type="button" class="btn btn-outline-danger" onclick="deleteBorrow('${b.code}')">Xóa</button>
+                          </div>
+                        </td>
+                      </tr>
+                    `;
+          }).join('');
+        };
+
+        window.resetBorrowFilter = function () {
+          const search = document.getElementById('borrowSearchInput');
+          const filter = document.getElementById('borrowStatusFilter');
+          if (search) search.value = '';
+          if (filter) filter.value = 'ALL';
+          renderBorrowTable();
+        };
+
+        window.openBorrowModal = function () {
+          const err = document.getElementById('borrowFormError');
+          if (err) {
+            err.classList.add('d-none');
+            err.textContent = '';
+          }
+          renderBookOptions();
+          const today = new Date().toISOString().slice(0, 10);
+          const due = new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);
+          document.getElementById('borrowDateInput').value = today;
+          document.getElementById('borrowDueInput').value = due;
+
+          const modalEl = document.getElementById('borrowCreateModal');
+          if (window.bootstrap && bootstrap.Modal) {
+            bootstrap.Modal.getOrCreateInstance(modalEl).show();
+          }
+        };
+
+        window.submitNewBorrow = function (event) {
+          event.preventDefault();
+          const reader = document.getElementById('borrowReaderSelect').value;
+          const bookTitle = document.getElementById('borrowBookSelect').value;
+          const borrowDate = document.getElementById('borrowDateInput').value;
+          const dueDate = document.getElementById('borrowDueInput').value;
+          const err = document.getElementById('borrowFormError');
+
+          const bookObj = books.find(b => b.title === bookTitle);
+          if (!bookObj || bookObj.availableCopies <= 0) {
+            err.textContent = `Lỗi: Sách "${bookTitle}" đã hết bản sao khả dụng, không thể lập phiếu mượn.`;
+            err.classList.remove('d-none');
+            showBorrowMessage(`Không thể lập phiếu mượn: Sách "${bookTitle}" đã hết bản sao khả dụng (0 bản).`, 'danger');
+            return;
+          }
+          if (dueDate < borrowDate) {
+            err.textContent = 'Hạn trả không được sớm hơn ngày mượn.';
+            err.classList.remove('d-none');
+            return;
+          }
+
+          err.classList.add('d-none');
+          bookObj.availableCopies -= 1;
+          saveData(BOOK_KEY, books);
+
+          const nextNum = borrows.length + 1;
+          const baseCode = 'PM' + String(nextNum).padStart(3, '0');
+          const code = borrows.some(x => x.code === baseCode)
+                  ? baseCode + '_' + Math.floor(Math.random() * 90 + 10)
+                  : baseCode;
+
+          borrows.unshift({ code, reader, book: bookTitle, borrowDate, dueDate, status: 'Đang mượn' });
+          saveData(STORAGE_KEY, borrows);
+          renderBorrowTable();
+          renderBookOptions();
+
+          showBorrowMessage(`Lập phiếu ${code} thành công cho ${reader} | Sách: ${bookTitle} (Còn ${bookObj.availableCopies} bản sao khả dụng).`);
+
+          const modalEl = document.getElementById('borrowCreateModal');
+          if (window.bootstrap && bootstrap.Modal) {
+            const instance = bootstrap.Modal.getInstance(modalEl);
+            if (instance) instance.hide();
+          }
+        };
+
+        window.extendBorrow = function (code) {
+          const item = borrows.find(b => b.code === code);
+          if (!item) return;
+
+          const currentRenewals = Number(item.renewCount || 0);
+          const todayStr = new Date().toISOString().slice(0, 10);
+          const isOverdue = item.status === 'Quá hạn' || (item.dueDate && item.dueDate < todayStr);
+
+          if (isOverdue) {
+            showBorrowMessage(
+                    `Từ chối gia hạn phiếu ${code}: Phiếu mượn đang quá hạn trả.`,
+                    'danger'
+            );
+            return;
+          }
+
+          if (currentRenewals >= MAX_RENEWALS) {
+            showBorrowMessage(
+                    `Từ chối gia hạn phiếu ${code}: Phiếu mượn đã hết lượt gia hạn (đã dùng ${currentRenewals}/${MAX_RENEWALS} lượt).`,
+                    'danger'
+            );
+            return;
+          }
+
+          const base = new Date((item.dueDate || todayStr) + 'T00:00:00');
+          base.setDate(base.getDate() + 7);
+          item.dueDate = base.toISOString().slice(0, 10);
+          item.status = 'Đang mượn';
+          item.renewCount = currentRenewals + 1;
+
+          saveData(STORAGE_KEY, borrows);
+          renderBorrowTable();
+          showBorrowMessage(
+                  `Đã gia hạn phiếu ${code} thêm 7 ngày (hạn mới: ${item.dueDate}) | Lượt gia hạn: ${item.renewCount}/${MAX_RENEWALS}.`
+          );
+        };
+
+        window.returnBorrow = function (code) {
+          const item = borrows.find(b => b.code === code);
+          if (!item) return;
+
+          const FINE_PER_DAY = 5000;
+          const todayStr = new Date().toISOString().slice(0, 10);
+          const todayMs = new Date(todayStr + 'T00:00:00').getTime();
+          const dueMs = item.dueDate ? new Date(item.dueDate + 'T00:00:00').getTime() : todayMs;
+
+          let overdueDays = 0;
+          if (todayMs > dueMs) {
+            overdueDays = Math.max(1, Math.round((todayMs - dueMs) / 86400000));
+          }
+          if (item.status === 'Quá hạn' && overdueDays < 3) {
+            overdueDays = 3;
+          }
+
+          const fineAmount = overdueDays * FINE_PER_DAY;
+          let availText = '';
+
+          if (item.status !== 'Đã trả') {
+            const bookObj = books.find(b => b.title === item.book);
+            if (bookObj) {
+              bookObj.availableCopies += 1;
+              saveData(BOOK_KEY, books);
+              availText = ` | Sách "${bookObj.title}" ở trạng thái Khả dụng (Còn ${bookObj.availableCopies} bản)`;
+            }
+          }
+
+          item.status = 'Đã trả';
+          saveData(STORAGE_KEY, borrows);
+          renderBorrowTable();
+          renderBookOptions();
+
+          if (overdueDays > 0) {
+            showBorrowMessage(
+                    `Xác nhận trả sách trễ hạn cho phiếu ${code} (Trễ ${overdueDays} ngày) | Tiền phạt: ${fineAmount.toLocaleString('vi-VN')}đ${availText}.`,
+                    'warning'
+            );
+          } else {
+            showBorrowMessage(
+                    `Ghi nhận trả sách đúng hạn thành công cho phiếu ${code} | Tiền phạt: 0đ${availText}.`,
+                    'success'
+            );
+          }
+        };
+
+        window.deleteBorrow = function (code) {
+          const target = borrows.find(b => b.code === code);
+          if (target && target.status !== 'Đã trả') {
+            const bookObj = books.find(b => b.title === target.book);
+            if (bookObj) {
+              bookObj.availableCopies += 1;
+              saveData(BOOK_KEY, books);
+            }
+          }
+          borrows = borrows.filter(b => b.code !== code);
+          saveData(STORAGE_KEY, borrows);
+          renderBorrowTable();
+          renderBookOptions();
+          showBorrowMessage(`Đã xóa phiếu mượn ${code}.`, 'warning');
+        };
+
+        renderBookOptions();
+        renderBorrowTable();
+      })();
+    </script>
       </section>
+
 
 
       <!-- =============================================================
