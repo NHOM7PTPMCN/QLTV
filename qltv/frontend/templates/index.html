@@ -319,11 +319,323 @@
            3b. CHỨC NĂNG ĐANG PHÁT TRIỂN  (books, borrows, resources, statistics)
                Khi làm xong chức năng nào thì thay bằng section thật.
            ============================================================= -->
-      		   <section th:if="${view == 'borrows' or view == 'resources' or view == 'statistics'}">
+      <section th:if="${view == 'borrows'}">
         <h3 class="mb-1" th:text="${title}"></h3>
         <div class="text-secondary small mb-4">Chức năng này đang được phát triển</div>
         <div class="panel p-5 text-center text-secondary">Sắp ra mắt</div>
       </section>
+
+	  <!-- =============================================================
+	       6. QUẢN LÝ TÀI LIỆU SỐ (view = resources)
+	       ============================================================= -->
+	  <section th:if="${view == 'resources'}">
+	    <div class="d-flex justify-content-between align-items-start mb-3">
+	      <div>
+	        <h3 class="mb-0">Kho Tài liệu số</h3>
+	        <div class="text-secondary small">Đọc trực tuyến và tải xuống giáo trình, sách điện tử</div>
+	      </div>
+	      <button th:if="${roleCode == 0 or roleCode == 1}"
+	              class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#resourceModal"
+	              onclick="openResAdd()">+ Tải lên tài liệu</button>
+	    </div>
+
+	    <!-- Thanh tìm kiếm & bộ lọc -->
+	    <form th:action="@{/resources}" method="get" class="row g-2 mb-3">
+	      <div class="col-md-5">
+	        <input type="text" name="q" th:value="${q}" class="form-control"
+	               placeholder="Tìm theo tiêu đề, mô tả tài liệu...">
+	      </div>
+	      <div class="col-md-3">
+	        <select name="categoryId" class="form-select">
+	          <option value="">Tất cả thể loại</option>
+	          <option th:each="c : ${categories}" th:value="${c.id}" th:text="${c.name}"
+	                  th:selected="${categoryId == c.id}"></option>
+	        </select>
+	      </div>
+	      <div class="col-md-2">
+	        <select name="format" class="form-select">
+	          <option value="">Mọi định dạng</option>
+	          <option value="PDF" th:selected="${format == 'PDF'}">PDF</option>
+	          <option value="EPUB" th:selected="${format == 'EPUB'}">EPUB</option>
+	          <option value="DOCX" th:selected="${format == 'DOCX'}">DOCX</option>
+	          <option value="PPTX" th:selected="${format == 'PPTX'}">PPTX</option>
+	        </select>
+	      </div>
+	      <div class="col-md-2 d-flex gap-2">
+	        <button type="submit" class="btn btn-primary flex-grow-1">Lọc</button>
+	        <a th:href="@{/resources}" class="btn btn-outline-secondary">Xóa</a>
+	      </div>
+	    </form>
+
+	    <!-- Bảng danh sách tài liệu số -->
+	    <div class="panel">
+	      <div class="table-responsive">
+	        <table class="table table-hover align-middle mb-0">
+	          <thead>
+	            <tr>
+	              <th>Tài liệu</th>
+	              <th>Tác giả</th>
+	              <th>Thể loại</th>
+	              <th>Định dạng</th>
+	              <th>Lượt truy cập</th>
+	              <th th:if="${roleCode == 0 or roleCode == 1}">Trạng thái</th>
+	              <th class="text-end">Thao tác</th>
+	            </tr>
+	          </thead>
+	          <tbody>
+	            <tr th:each="d : ${data.content}">
+	              <td>
+	                <div class="fw-semibold text-white" th:text="${d.title}"></div>
+	                <div class="small text-secondary" th:if="${d.description != null}" th:text="${d.description}"></div>
+	              </td>
+	              <td th:text="${d.authorId != null ? authorNames[d.authorId] : '—'}"></td>
+	              <td>
+	                <span class="badge bg-secondary-subtle text-light border border-secondary-subtle"
+	                      th:text="${d.categoryId != null ? categoryNames[d.categoryId] : 'Chưa phân loại'}"></span>
+	              </td>
+	              <td>
+	                <span class="format-badge"
+	                      th:classappend="${d.format == 'PDF'} ? 'bg-danger-subtle text-danger' : 'bg-info-subtle text-info'"
+	                      th:text="${d.format}"></span>
+	              </td>
+	              <td>
+	                <span class="fw-semibold text-primary" th:text="${viewCounts[d.id]}">0</span>
+	                <span class="small text-secondary">lượt</span>
+	              </td>
+	              <td th:if="${roleCode == 0 or roleCode == 1}">
+	                <span class="badge text-bg-success" th:if="${d.active}">Hiển thị</span>
+	                <span class="badge text-bg-secondary" th:unless="${d.active}">Đang ẩn</span>
+	              </td>
+	              <td class="text-end text-nowrap">
+	                <a th:href="@{/resources/{id}/view(id=${d.id})}" target="_blank"
+	                   class="btn btn-sm btn-outline-info">Đọc online</a>
+	                <a th:href="@{/resources/{id}/download(id=${d.id})}"
+	                   class="btn btn-sm btn-outline-success">Tải về</a>
+
+	                <th:block th:if="${roleCode == 0 or roleCode == 1}">
+	                  <button type="button" class="btn btn-sm btn-outline-light"
+	                          data-bs-toggle="modal" data-bs-target="#resourceModal"
+	                          th:data-id="${d.id}"
+	                          th:data-title="${d.title}"
+	                          th:data-author="${d.authorId != null ? authorNames[d.authorId] : ''}"
+	                          th:data-category="${d.categoryId}"
+	                          th:data-description="${d.description}"
+	                          th:data-active="${d.active}"
+	                          onclick="openResEdit(this)">Sửa</button>
+	                  <form th:action="@{/resources/{id}/delete(id=${d.id})}" method="post" class="d-inline"
+	                        onsubmit="return confirm('Xóa tài liệu số này?')">
+	                    <button class="btn btn-sm btn-outline-danger">Xóa</button>
+	                  </form>
+	                </th:block>
+	              </td>
+	            </tr>
+	            <tr th:if="${data.empty}">
+	              <td colspan="7" class="text-center text-secondary py-4">Chưa có tài liệu số nào</td>
+	            </tr>
+	          </tbody>
+	        </table>
+	      </div>
+	    </div>
+
+	    <!-- Modal Thêm / Sửa Tài liệu số -->
+	    <div class="modal fade" id="resourceModal" tabindex="-1" th:if="${roleCode == 0 or roleCode == 1}">
+	      <div class="modal-dialog">
+	        <form id="resourceForm" th:action="@{/resources/save}" method="post" enctype="multipart/form-data" class="modal-content">
+	          <div class="modal-header">
+	            <h5 class="modal-title" id="resModalTitle">Tải lên tài liệu số</h5>
+	            <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+	          </div>
+	          <div class="modal-body">
+	            <input type="hidden" name="id" id="resId">
+	            <div class="mb-3">
+	              <label class="form-label">Tiêu đề tài liệu *</label>
+	              <input type="text" name="title" id="resTitle" class="form-control" required>
+	            </div>
+	            <div class="row g-2 mb-3">
+	              <div class="col-md-6">
+	                <label class="form-label">Tác giả</label>
+	                <input type="text" name="authorName" id="resAuthor" class="form-control" placeholder="Nhập tên tác giả">
+	              </div>
+	              <div class="col-md-6">
+	                <label class="form-label">Thể loại</label>
+	                <select name="categoryId" id="resCategory" class="form-select">
+	                  <option value="">-- Chọn thể loại --</option>
+	                  <option th:each="c : ${categories}" th:value="${c.id}" th:text="${c.name}"></option>
+	                </select>
+	              </div>
+	            </div>
+	            <div class="mb-3">
+	              <label class="form-label">Tệp đính kèm (PDF, EPUB, DOCX, PPTX) <span id="resFileReq">*</span></label>
+	              <input type="file" name="file" id="resFile" class="form-control" accept=".pdf,.epub,.doc,.docx,.ppt,.pptx">
+	              <div class="form-text" id="resFileHint">Tối đa 50MB.</div>
+	            </div>
+	            <div class="mb-3">
+	              <label class="form-label">Mô tả tóm tắt</label>
+	              <textarea name="description" id="resDesc" rows="2" class="form-control"></textarea>
+	            </div>
+	            <div class="mb-2">
+	              <label class="form-label">Trạng thái</label>
+	              <select name="active" id="resActive" class="form-select">
+	                <option value="true">Hiển thị cho độc giả</option>
+	                <option value="false">Ẩn tạm thời</option>
+	              </select>
+	            </div>
+	          </div>
+	          <div class="modal-footer">
+	            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Hủy</button>
+	            <button type="submit" class="btn btn-primary">Lưu tài liệu</button>
+	          </div>
+	        </form>
+	      </div>
+	    </div>
+	  </section>
+
+	  <!-- =============================================================
+	       7. THỐNG KÊ & BÁO CÁO (view = statistics)
+	       ============================================================= -->
+	  <section th:if="${view == 'statistics'}">
+	    <div class="d-flex justify-content-between align-items-center mb-4">
+	      <div>
+	        <h3 class="mb-0">Thống kê & Báo cáo thư viện</h3>
+	        <div class="text-secondary small">Tổng hợp số liệu sách, mượn trả và kho tài liệu số</div>
+	      </div>
+	      <button class="btn btn-outline-light btn-sm" onclick="window.print()">In báo cáo</button>
+	    </div>
+
+	    <!-- 4 Thẻ KPI chính -->
+	    <div class="row g-3 mb-4">
+	      <div class="col-md-3 col-sm-6">
+	        <div class="stat-card d-flex justify-content-between align-items-center">
+	          <div>
+	            <div class="text-secondary small">Tổng đầu sách / Bản sao</div>
+	            <h4 class="mb-0 mt-1 text-white">
+	              <span th:text="${stats.totalBooks}">0</span>
+	              <span class="fs-6 text-secondary fw-normal">/ <span th:text="${stats.totalCopies}">0</span> cuốn</span>
+	            </h4>
+	            <div class="small text-success mt-1">Sẵn sàng: <span th:text="${stats.availableCopies}">0</span></div>
+	          </div>
+	          <div class="stat-icon bg-primary-subtle text-primary">S</div>
+	        </div>
+	      </div>
+
+	      <div class="col-md-3 col-sm-6">
+	        <div class="stat-card d-flex justify-content-between align-items-center">
+	          <div>
+	            <div class="text-secondary small">Độc giả hoạt động</div>
+	            <h4 class="mb-0 mt-1 text-white" th:text="${stats.totalReaders}">0</h4>
+	            <div class="small text-info mt-1">Thẻ đang kích hoạt</div>
+	          </div>
+	          <div class="stat-icon bg-info-subtle text-info">ĐG</div>
+	        </div>
+	      </div>
+
+	      <div class="col-md-3 col-sm-6">
+	        <div class="stat-card d-flex justify-content-between align-items-center">
+	          <div>
+	            <div class="text-secondary small">Phiếu đang mượn / Quá hạn</div>
+	            <h4 class="mb-0 mt-1 text-white">
+	              <span th:text="${stats.borrowingCount}">0</span>
+	              <span class="fs-6 text-danger fw-semibold">/ <span th:text="${stats.overdueCount}">0</span> quá hạn</span>
+	            </h4>
+	            <div class="small text-warning mt-1">Phạt: <span th:text="${#numbers.formatDecimal(stats.totalFine, 0, 'COMMA', 0, 'POINT')}">0</span> đ</div>
+	          </div>
+	          <div class="stat-icon bg-warning-subtle text-warning">PM</div>
+	        </div>
+	      </div>
+
+	      <div class="col-md-3 col-sm-6">
+	        <div class="stat-card d-flex justify-content-between align-items-center">
+	          <div>
+	            <div class="text-secondary small">Tài liệu số & Lượt xem</div>
+	            <h4 class="mb-0 mt-1 text-white">
+	              <span th:text="${stats.totalDigital}">0</span>
+	              <span class="fs-6 text-secondary fw-normal">tài liệu</span>
+	            </h4>
+	            <div class="small text-primary mt-1">Tổng truy cập: <span th:text="${stats.totalViews}">0</span> lượt</div>
+	          </div>
+	          <div class="stat-icon bg-success-subtle text-success">TLS</div>
+	        </div>
+	      </div>
+	    </div>
+
+	    <!-- Hàng biểu đồ -->
+	    <div class="row g-3 mb-4">
+	      <div class="col-lg-7">
+	        <div class="panel p-3 h-100">
+	          <h6 class="mb-3 text-light">Phân bổ đầu sách theo thể loại</h6>
+	          <canvas id="categoryChart" height="140"></canvas>
+	        </div>
+	      </div>
+	      <div class="col-lg-5">
+	        <div class="panel p-3 h-100">
+	          <h6 class="mb-3 text-light">Tỷ lệ trạng thái phiếu mượn</h6>
+	          <div style="max-width: 260px; margin: 0 auto;">
+	            <canvas id="borrowChart"></canvas>
+	          </div>
+	        </div>
+	      </div>
+	    </div>
+
+	    <!-- Bảng xếp hạng Top 5 -->
+	    <div class="row g-3">
+	      <div class="col-lg-6">
+	        <div class="panel">
+	          <div class="p-3 border-bottom border-secondary-subtle fw-semibold">Top 5 Tài liệu số truy cập nhiều nhất</div>
+	          <table class="table table-hover align-middle mb-0">
+	            <thead>
+	              <tr>
+	                <th>#</th>
+	                <th>Tên tài liệu</th>
+	                <th>Định dạng</th>
+	                <th class="text-end">Lượt xem/tải</th>
+	              </tr>
+	            </thead>
+	            <tbody>
+	              <tr th:each="item, iter : ${stats.topDigital}">
+	                <td th:text="${iter.count}">1</td>
+	                <td>
+	                  <div class="fw-medium" th:text="${item.title}"></div>
+	                  <div class="small text-secondary" th:text="${item.author}"></div>
+	                </td>
+	                <td><span class="format-badge bg-primary-subtle text-primary" th:text="${item.format}"></span></td>
+	                <td class="text-end fw-bold text-info" th:text="${item.views}">0</td>
+	              </tr>
+	              <tr th:if="${#lists.isEmpty(stats.topDigital)}">
+	                <td colspan="4" class="text-center text-secondary py-3">Chưa có dữ liệu</td>
+	              </tr>
+	            </tbody>
+	          </table>
+	        </div>
+	      </div>
+
+	      <div class="col-lg-6">
+	        <div class="panel">
+	          <div class="p-3 border-bottom border-secondary-subtle fw-semibold">Top 5 Sách được mượn nhiều nhất</div>
+	          <table class="table table-hover align-middle mb-0">
+	            <thead>
+	              <tr>
+	                <th>#</th>
+	                <th>Tên sách</th>
+	                <th>Tác giả</th>
+	                <th class="text-end">Lượt mượn</th>
+	              </tr>
+	            </thead>
+	            <tbody>
+	              <tr th:each="b, iter : ${stats.topBooks}">
+	                <td th:text="${iter.count}">1</td>
+	                <td class="fw-medium" th:text="${b.title}"></td>
+	                <td class="small text-secondary" th:text="${b.author}"></td>
+	                <td class="text-end fw-bold text-success" th:text="${b.borrowCount}">0</td>
+	              </tr>
+	              <tr th:if="${#lists.isEmpty(stats.topBooks)}">
+	                <td colspan="4" class="text-center text-secondary py-3">Chưa có dữ liệu</td>
+	              </tr>
+	            </tbody>
+	          </table>
+	        </div>
+	      </div>
+	    </div>
+	  </section>
 
 
       <!-- =============================================================
@@ -1068,6 +1380,79 @@
     el('rdAddress').value = d.address || '';
     el('rdBirth').value = d.birth || '';
     el('rdActive').value = d.active;
+  }
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script th:inline="javascript">
+  function openResAdd() {
+    el('resourceForm').reset();
+    el('resModalTitle').textContent = 'Tải lên tài liệu số';
+    el('resId').value = '';
+    el('resFile').required = true;
+    el('resFileReq').style.display = 'inline';
+    el('resFileHint').textContent = 'Bắt buộc chọn tệp (tối đa 50MB).';
+  }
+
+  function openResEdit(btn) {
+    const d = btn.dataset;
+    el('resModalTitle').textContent = 'Cập nhật tài liệu số';
+    el('resId').value = d.id;
+    el('resTitle').value = d.title;
+    el('resAuthor').value = d.author || '';
+    el('resCategory').value = d.category || '';
+    el('resDesc').value = d.description || '';
+    el('resActive').value = d.active;
+    el('resFile').value = '';
+    el('resFile').required = false;
+    el('resFileReq').style.display = 'none';
+    el('resFileHint').textContent = 'Để trống nếu giữ nguyên tệp hiện tại.';
+  }
+
+  // Vẽ biểu đồ khi đang ở trang Thống kê
+  const currentView = /*[[${view}]]*/ '';
+  if (currentView === 'statistics') {
+    const catData = /*[[${stats != null ? stats.booksByCategory : null}]]*/ [];
+    const borrowData = /*[[${stats != null ? stats.borrowsByStatus : null}]]*/ [];
+
+    if (catData && document.getElementById('categoryChart')) {
+      new Chart(document.getElementById('categoryChart'), {
+        type: 'bar',
+        data: {
+          labels: catData.map(i => i.label),
+          datasets: [{
+            label: 'Số đầu sách',
+            data: catData.map(i => i.total),
+            backgroundColor: '#2563eb',
+            borderRadius: 6
+          }]
+        },
+        options: {
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { ticks: { color: '#9ca3af' }, grid: { display: false } },
+            y: { beginAtZero: true, ticks: { color: '#9ca3af', stepSize: 1 }, grid: { color: '#1f2937' } }
+          }
+        }
+      });
+    }
+
+    if (borrowData && document.getElementById('borrowChart')) {
+      const statusLabels = { BORROWING: 'Đang mượn', RETURNED: 'Đã trả', OVERDUE: 'Quá hạn' };
+      new Chart(document.getElementById('borrowChart'), {
+        type: 'doughnut',
+        data: {
+          labels: borrowData.map(i => statusLabels[i.status] || i.status),
+          datasets: [{
+            data: borrowData.map(i => i.total),
+            backgroundColor: ['#3b82f6', '#10b981', '#ef4444'],
+            borderWidth: 0
+          }]
+        },
+        options: {
+          plugins: { legend: { position: 'bottom', labels: { color: '#cbd5e1' } } }
+        }
+      });
+    }
   }
 </script>
 </body>
